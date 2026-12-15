@@ -7,19 +7,35 @@ interface Props {
   alCancelar: () => void
 }
 
+const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 function FormularioPago({ total, alPagarExitoso, alCancelar }: Props) {
   const sesion = leerSesion()
   const [nombre, setNombre] = useState(sesion?.nombre ?? "")
   const [correo, setCorreo] = useState(sesion?.correo ?? "")
   const [digitos, setDigitos] = useState("")
   const [cargando, setCargando] = useState(false)
+  const [errores, setErrores] = useState<{ nombre?: string; correo?: string; digitos?: string; servidor?: string }>({})
+
+  const validar = () => {
+    const e: typeof errores = {}
+    if (nombre.trim() === "") e.nombre = "Debe ingresar su nombre"
+    else if (nombre.trim().length < 3) e.nombre = "El nombre debe tener al menos 3 caracteres"
+    else if (nombre.length > 50) e.nombre = "El nombre no puede superar los 50 caracteres"
+
+    if (correo.trim() === "") e.correo = "Debe ingresar su correo"
+    else if (correo.length > 100) e.correo = "El correo no puede superar los 100 caracteres"
+    else if (!REGEX_CORREO.test(correo)) e.correo = "Ingrese un correo válido"
+
+    if (!/^\d{4}$/.test(digitos)) e.digitos = "Ingrese los últimos 4 dígitos de su tarjeta"
+
+    setErrores(e)
+    return Object.keys(e).length === 0
+  }
 
   const manejarPago = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-
-    if (nombre.trim() === "") { alert("Debe ingresar su nombre"); return }
-    if (correo.trim() === "") { alert("Debe ingresar su correo"); return }
-    if (!/^\d{4}$/.test(digitos)) { alert("Ingrese los últimos 4 dígitos de su tarjeta"); return }
+    if (!validar()) return
 
     setCargando(true)
     try {
@@ -40,7 +56,7 @@ function FormularioPago({ total, alPagarExitoso, alCancelar }: Props) {
       if (!res.ok) throw new Error("Error al registrar pago")
       alPagarExitoso()
     } catch {
-      alert("No se pudo registrar el pago. Verifica que el servidor esté corriendo.")
+      setErrores({ servidor: "No se pudo registrar el pago. Verifica que el servidor esté corriendo." })
     } finally {
       setCargando(false)
     }
@@ -53,37 +69,62 @@ function FormularioPago({ total, alPagarExitoso, alCancelar }: Props) {
           <h4 className="fw-bold mb-1">Datos de pago</h4>
           <p className="text-muted mb-4">Total a pagar: <strong className="text-dark">${total.toLocaleString("es-CL")}</strong></p>
 
-          <form onSubmit={manejarPago}>
+          <form onSubmit={manejarPago} noValidate>
             <div className="mb-3">
-              <label className="form-label fw-semibold">Nombre completo</label>
+              <label className="form-label fw-semibold" htmlFor="pago-nombre">Nombre completo</label>
               <input
-                className="form-control"
+                id="pago-nombre"
+                className={`form-control ${errores.nombre ? "is-invalid" : ""}`}
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
                 placeholder="Juan Pérez"
+                autoComplete="name"
+                aria-invalid={!!errores.nombre}
               />
+              {errores.nombre && <div className="invalid-feedback">{errores.nombre}</div>}
             </div>
+
             <div className="mb-3">
-              <label className="form-label fw-semibold">Correo electrónico</label>
+              <label className="form-label fw-semibold" htmlFor="pago-correo">Correo electrónico</label>
               <input
-                className="form-control"
+                id="pago-correo"
+                className={`form-control ${errores.correo ? "is-invalid" : ""}`}
                 type="email"
+                list="pago-sugerencias-correo"
                 value={correo}
                 onChange={(e) => setCorreo(e.target.value)}
                 placeholder="juan@correo.com"
+                autoComplete="email"
+                aria-invalid={!!errores.correo}
               />
+              <datalist id="pago-sugerencias-correo">
+                <option value="@gmail.com" />
+                <option value="@hotmail.com" />
+                <option value="@outlook.com" />
+                <option value="@duocuc.cl" />
+              </datalist>
+              {errores.correo && <div className="invalid-feedback">{errores.correo}</div>}
             </div>
+
             <div className="mb-4">
-              <label className="form-label fw-semibold">Últimos 4 dígitos de la tarjeta</label>
+              <label className="form-label fw-semibold" htmlFor="pago-digitos">Últimos 4 dígitos de la tarjeta</label>
               <input
-                className="form-control"
+                id="pago-digitos"
+                className={`form-control ${errores.digitos ? "is-invalid" : ""}`}
                 maxLength={4}
+                inputMode="numeric"
                 value={digitos}
-                onChange={(e) => setDigitos(e.target.value.replace(/\D/, ""))}
+                onChange={(e) => setDigitos(e.target.value.replace(/\D/g, ""))}
                 placeholder="1234"
+                autoComplete="off"
+                aria-invalid={!!errores.digitos}
               />
-              <small className="text-muted">Solo para identificar el medio de pago</small>
+              {errores.digitos
+                ? <div className="invalid-feedback">{errores.digitos}</div>
+                : <small className="text-muted">Solo para identificar el medio de pago</small>}
             </div>
+
+            {errores.servidor && <div className="alert alert-danger py-2" role="alert">{errores.servidor}</div>}
 
             <div className="d-flex gap-2">
               <button
