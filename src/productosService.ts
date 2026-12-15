@@ -21,6 +21,14 @@ function obtenerToken(): string {
   return leerSesion()?.token ?? "";
 }
 
+// Traduce el código HTTP del backend a un mensaje para mostrar en pantalla
+function mensajeDeError(status: number): string {
+  if (status === 401 || status === 403) return "No tienes permisos de administrador para esta acción.";
+  if (status === 400) return "Los datos del producto no son válidos.";
+  if (status === 404) return "El producto no existe.";
+  return "No se pudo completar la operación.";
+}
+
 // GET /api/productos — Devuelve todos los productos desde la base de datos
 export async function obtenerProductos(): Promise<Producto[]> {
   const res = await fetch(URL_BASE);
@@ -37,7 +45,7 @@ export async function obtenerProductoPorId(id: string): Promise<Producto | undef
 
 // POST /api/productos — Crea un nuevo producto (requiere token de administrador)
 export async function agregarProducto(datos: Omit<Producto, "id">): Promise<Producto[]> {
-  await fetch(URL_BASE, {
+  const res = await fetch(URL_BASE, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -45,12 +53,13 @@ export async function agregarProducto(datos: Omit<Producto, "id">): Promise<Prod
     },
     body: JSON.stringify(datos),
   });
+  if (!res.ok) throw new Error(mensajeDeError(res.status));
   return obtenerProductos();
 }
 
 // PUT /api/productos/{id} — Actualiza un producto existente (requiere token de administrador)
 export async function actualizarProducto(id: number, cambios: Partial<Omit<Producto, "id">>): Promise<Producto[]> {
-  await fetch(`${URL_BASE}/${id}`, {
+  const res = await fetch(`${URL_BASE}/${id}`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
@@ -58,14 +67,16 @@ export async function actualizarProducto(id: number, cambios: Partial<Omit<Produ
     },
     body: JSON.stringify(cambios),
   });
+  if (!res.ok) throw new Error(mensajeDeError(res.status));
   return obtenerProductos();
 }
 
 // DELETE /api/productos/{id} — Elimina un producto por ID (requiere token de administrador)
 export async function eliminarProducto(id: number): Promise<Producto[]> {
-  await fetch(`${URL_BASE}/${id}`, {
+  const res = await fetch(`${URL_BASE}/${id}`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${obtenerToken()}` },
   });
+  if (!res.ok) throw new Error(mensajeDeError(res.status));
   return obtenerProductos();
 }
