@@ -79,6 +79,23 @@ function Quien() {
         </div>
       </main>
 
+      {/* Video institucional */}
+      <section className="py-5">
+        <div className="container">
+          <h2 className="text-center mb-4">Conoce Gas El Volcán</h2>
+          <div className="row justify-content-center">
+            <div className="col-12 col-lg-8">
+              <div className="ratio ratio-16x9">
+                <video controls preload="metadata" poster="/img/nosotros.png">
+                  <source src="/video/gas-el-volcan.mp4" type="video/mp4" />
+                  Tu navegador no soporta video HTML5.
+                </video>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Nuestro equipo */}
       <section className="py-5 bg-light">
         <div className="container">
