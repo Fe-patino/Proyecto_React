@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import Navbar from './componentes/organismos/Navbar'
 import Footer from './componentes/organismos/Footer'
@@ -13,7 +13,14 @@ import Login from './paginas/Login'
 import Administrador from './paginas/Administrador'
 import Novedades from './paginas/Novedades'
 import MiCuenta from './paginas/MiCuenta'
-import { guardarSesionLocal, leerSesion } from './sesion'
+import {
+  cerrarSesionServidor,
+  expiracionToken,
+  guardarSesionLocal,
+  leerSesion,
+  renovarSesion,
+  tokenExpirado,
+} from './sesion'
 import type { Sesion } from './sesion'
 
 function App() {
@@ -27,13 +34,14 @@ function App() {
 
   // Login ya guardó la sesión (token incluido); aquí solo se vuelve a leer para actualizar el estado
   const iniciarSesion = () => {
-  const sesionGuardada = leerSesion()
-  if (sesionGuardada) {
-    setSesion(sesionGuardada)
+    const sesionGuardada = leerSesion()
+    if (sesionGuardada) {
+      setSesion(sesionGuardada)
+    }
   }
-}
 
   const quitarSesion = () => {
+    cerrarSesionServidor() // deja el token inactivo en la BD
     setSesion(null)
     guardarSesionLocal(null)
   }
@@ -47,9 +55,41 @@ function App() {
     }
   }
 
+  // Renovación manual (también sirve para mostrarla en la defensa)
+  const renovar = async () => {
+    const nueva = await renovarSesion()
+    if (nueva) setSesion(nueva)
+    else alert('No se pudo renovar la sesión. Inicia sesión nuevamente.')
+  }
+
+  // Cada minuto: cierra la sesión si el token venció y lo renueva si falta menos de 1 hora
+  useEffect(() => {
+    if (!sesion) return
+    const revisar = async () => {
+      const actual = leerSesion()
+      if (!actual) return
+      if (tokenExpirado(actual.token)) {
+        guardarSesionLocal(null)
+        setSesion(null)
+        navegar('/login')
+        return
+      }
+      const exp = expiracionToken(actual.token)
+      if (exp !== null && exp - Date.now() < 60 * 60 * 1000) {
+        const nueva = await renovarSesion()
+        if (nueva) setSesion(nueva)
+      }
+    }
+    revisar()
+    const id = setInterval(revisar, 60_000)
+    return () => clearInterval(id)
+  }, [sesion?.token, navegar])
+
   return (
     <>
-      <Navbar sesion={sesion} alCerrarSesion={cerrarSesion} />
+      <header>
+        <Navbar sesion={sesion} alCerrarSesion={cerrarSesion} alRenovarSesion={renovar} />
+      </header>
 
       {/* Bienvenida solo en el inicio y solo con sesión iniciada */}
       {sesion && pathname === '/' && <BannerBienvenida nombre={sesion.nombre} />}

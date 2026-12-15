@@ -5,9 +5,10 @@ import type { Sesion } from '../../sesion';
 interface NavbarProps {
   sesion?: Sesion | null;
   alCerrarSesion?: () => void;
+  alRenovarSesion?: () => void;
 }
 
-function Navbar({ sesion = null, alCerrarSesion }: NavbarProps) {
+function Navbar({ sesion = null, alCerrarSesion, alRenovarSesion }: NavbarProps) {
   const { totalUnidades } = useCarrito();
   const esAdmin = sesion?.tipo?.toUpperCase() === 'ADMINISTRADOR';
 
@@ -93,6 +94,13 @@ function Navbar({ sesion = null, alCerrarSesion }: NavbarProps) {
                         Mi carrito
                       </Link>
                     </li>
+                    {alRenovarSesion && (
+                      <li>
+                        <button className="dropdown-item" type="button" onClick={alRenovarSesion}>
+                          Renovar sesión
+                        </button>
+                      </li>
+                    )}
                     <li>
                       <hr className="dropdown-divider" />
                     </li>

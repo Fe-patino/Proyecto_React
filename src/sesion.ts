@@ -36,3 +36,55 @@ export function encabezadoAutorizacion(): Record<string, string> {
   const token = leerSesion()?.token
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
+
+// Fecha de expiración del JWT en milisegundos (null si no se puede leer)
+export function expiracionToken(token: string): number | null {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    const { exp } = JSON.parse(atob(payload))
+    return typeof exp === 'number' ? exp * 1000 : null
+  } catch {
+    return null
+  }
+}
+
+export function tokenExpirado(token: string): boolean {
+  const exp = expiracionToken(token)
+  return exp !== null && exp <= Date.now()
+}
+
+const URL_AUTH = 'http://localhost:8082/api/auth'
+
+// POST /api/auth/refresh: el backend invalida el token actual y entrega uno nuevo
+export async function renovarSesion(): Promise<Sesion | null> {
+  const actual = leerSesion()
+  if (!actual) return null
+  try {
+    const res = await fetch(`${URL_AUTH}/refresh`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${actual.token}` },
+    })
+    if (!res.ok) return null
+    const datos = await res.json()
+    return crearSesion(actual.tipo, actual.correo, actual.nombre, datos.token)
+  } catch {
+    return null
+  }
+}
+
+// POST /api/auth/logout: deja el token inactivo en la base de datos
+export async function cerrarSesionServidor(): Promise<void> {
+  const token = leerSesion()?.token
+  if (!token) return
+  try {
+    await fetch(`${URL_AUTH}/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  } catch {}
+}
+export function nombreDesdeCorreo(correo: string): string {
+  const base = correo.split("@")[0].replace(/[._-]+/g, " ").trim();
+  if (!base) return "Usuario";
+  return base.charAt(0).toUpperCase() + base.slice(1);
+}
