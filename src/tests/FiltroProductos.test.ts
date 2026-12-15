@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, vi } from "vitest";
 import { filtrarProductos } from "../componentes/moleculas/FiltroProductos";
 import { obtenerProductos } from "../productosService";
 import type { Producto } from "../paginas/Productos";
@@ -14,10 +14,10 @@ const base = {
 };
 
 const lista: Producto[] = [
-    { ...base, id: "CL001", nombre: "Cilindro GLP 5 kg", categoria: "Cilindros de Gas", descripcionBreve: "Uso residencial" },
-    { ...base, id: "CL002", nombre: "Cilindro GLP 11 kg", categoria: "Cilindros de Gas", descripcionBreve: "Uso doméstico y comercial" },
-    { ...base, id: "RG001", nombre: "Regulador de gas", categoria: "Reguladores", descripcionBreve: "Controla la presión" },
-    { ...base, id: "AC001", nombre: "Kit de conexión completo", categoria: "Accesorios", descripcionBreve: "Incluye manguera" },
+    { ...base, id: 101, nombre: "Cilindro GLP 5 kg", categoria: "Cilindros de Gas", descripcionBreve: "Uso residencial" },
+    { ...base, id: 102, nombre: "Cilindro GLP 11 kg", categoria: "Cilindros de Gas", descripcionBreve: "Uso doméstico y comercial" },
+    { ...base, id: 201, nombre: "Regulador de gas", categoria: "Reguladores", descripcionBreve: "Controla la presión" },
+    { ...base, id: 301, nombre: "Kit de conexión completo", categoria: "Accesorios", descripcionBreve: "Incluye manguera" },
 ];
 
 describe("filtrarProductos", () => {
@@ -35,7 +35,7 @@ describe("filtrarProductos", () => {
     test("FILTRO-3: filtra por texto en el nombre del producto", () => {
         const resultado = filtrarProductos(lista, { categoria: "Todos", texto: "regulador" });
         expect(resultado).toHaveLength(1);
-        expect(resultado[0].id).toBe("RG001");
+        expect(resultado[0].id).toBe(201);
     });
 
     test("FILTRO-4: la búsqueda ignora mayúsculas y minúsculas", () => {
@@ -46,11 +46,11 @@ describe("filtrarProductos", () => {
     test("FILTRO-5: la búsqueda ignora las tildes (domestico encuentra doméstico)", () => {
         const resultado = filtrarProductos(lista, { categoria: "Todos", texto: "domestico" });
         expect(resultado).toHaveLength(1);
-        expect(resultado[0].id).toBe("CL002");
+        expect(resultado[0].id).toBe(102);
     });
 
     test("FILTRO-6: busca también por el id del producto", () => {
-        const resultado = filtrarProductos(lista, { categoria: "Todos", texto: "ac001" });
+        const resultado = filtrarProductos(lista, { categoria: "Todos", texto: "301" });
         expect(resultado).toHaveLength(1);
         expect(resultado[0].nombre).toBe("Kit de conexión completo");
     });
@@ -58,13 +58,13 @@ describe("filtrarProductos", () => {
     test("FILTRO-7: busca también en la descripción breve", () => {
         const resultado = filtrarProductos(lista, { categoria: "Todos", texto: "manguera" });
         expect(resultado).toHaveLength(1);
-        expect(resultado[0].id).toBe("AC001");
+        expect(resultado[0].id).toBe(301);
     });
 
     test("FILTRO-8: combina categoría y texto (deben cumplirse las dos)", () => {
         const resultado = filtrarProductos(lista, { categoria: "Cilindros de Gas", texto: "11 kg" });
         expect(resultado).toHaveLength(1);
-        expect(resultado[0].id).toBe("CL002");
+        expect(resultado[0].id).toBe(102);
     });
 
     test("FILTRO-9: devuelve una lista vacía cuando nada coincide", () => {
@@ -77,10 +77,18 @@ describe("filtrarProductos", () => {
         expect(lista).toHaveLength(4);
     });
 
-    test("FILTRO-11: funciona con los productos reales del servicio de datos", () => {
-        const reales = obtenerProductos();
+    test("FILTRO-11: funciona con los productos devueltos por el servicio", async () => {
+        // Simula la respuesta del ms-productos para no depender del backend
+        vi.stubGlobal("fetch", vi.fn(async () => ({
+            ok: true,
+            json: async () => [
+                { ...base, id: 101, nombre: "Cilindro GLP 5 kg", categoria: "Cilindros de Gas", descripcionBreve: "Uso residencial" },
+            ],
+        })));
+        const reales = await obtenerProductos();
         const resultado = filtrarProductos(reales, { categoria: "Todos", texto: "5 kg" });
         expect(resultado.length).toBeGreaterThan(0);
         expect(resultado.some((p) => p.nombre === "Cilindro GLP 5 kg")).toBe(true);
+        vi.unstubAllGlobals();
     });
 });

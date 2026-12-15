@@ -1,108 +1,67 @@
 // @vitest-environment jsdom
 import { test, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import Login from "../paginas/Login"; // Ajusta la ruta si tu archivo está en otra carpeta
+import Login from "../paginas/Login";
 
 afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
 });
 
-test("1. Muestra una alerta si se intenta iniciar sesión con el correo vacío", () => {
-    const alerta = vi.spyOn(window, "alert").mockImplementation(() => {});
-    const funcionAlIngresar = vi.fn();
-
+const dibujar = (alIngresar = vi.fn()) =>
     render(
         <MemoryRouter>
-            <Login alIngresar={funcionAlIngresar} />
+            <Login alIngresar={alIngresar} />
         </MemoryRouter>
     );
 
-    const botonSiguiente = screen.getByRole("button", { name: /siguiente/i });
-    fireEvent.click(botonSiguiente);
+const escribir = (correo: string, clave: string) => {
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: correo } });
+    fireEvent.change(screen.getByLabelText(/contraseña/i), { target: { value: clave } });
+};
 
-    expect(alerta).toHaveBeenCalledWith("Debe ingresar su correo");
-    alerta.mockRestore();
+test("1. Muestra error si se intenta iniciar sesión con el correo vacío", async () => {
+    dibujar();
+    fireEvent.click(screen.getByRole("button", { name: /siguiente/i }));
+    expect(await screen.findByText(/debe ingresar su correo/i)).toBeTruthy();
 });
 
-test("2. Muestra alerta si la contraseña no cumple la longitud requerida (4 a 10 caracteres)", () => {
-    const alerta = vi.spyOn(window, "alert").mockImplementation(() => {});
-
-    render(
-        <MemoryRouter>
-            <Login alIngresar={vi.fn()} />
-        </MemoryRouter>
-    );
-
-    const campoCorreo = screen.getByLabelText(/email/i);
-    const campoContrasena = screen.getByLabelText(/contraseña/i);
-
-    fireEvent.change(campoCorreo, { target: { value: "cliente@gaselvolcan.cl" } });
-    fireEvent.change(campoContrasena, { target: { value: "123" } }); // 3 caracteres (inválido)
-
-    const botonSiguiente = screen.getByRole("button", { name: /siguiente/i });
-    fireEvent.click(botonSiguiente);
-
-    expect(alerta).toHaveBeenCalledWith("La contraseña debe tener entre 4 y 10 caracteres");
-    alerta.mockRestore();
+test("2. Muestra error si la contraseña no cumple la longitud requerida", async () => {
+    dibujar();
+    escribir("cliente@gaselvolcan.cl", "123");
+    fireEvent.click(screen.getByRole("button", { name: /siguiente/i }));
+    expect(await screen.findByText(/contraseña debe tener entre 4 y/i)).toBeTruthy();
 });
 
 test("3. Cambia al modo 'Crear cuenta' al hacer clic en '¿No estás registrado?'", () => {
-    render(
-        <MemoryRouter>
-            <Login alIngresar={vi.fn()} />
-        </MemoryRouter>
-    );
-
-    const botonRegistro = screen.getByRole("button", { name: /¿no estás registrado\?/i });
-    fireEvent.click(botonRegistro);
-
-    // Verificaciones con TypeScript nativo (sin rojo):
+    dibujar();
+    fireEvent.click(screen.getByRole("button", { name: /¿no estás registrado\?/i }));
     expect(screen.getByRole("heading", { name: /crear cuenta/i })).toBeTruthy();
     expect(screen.getByLabelText(/nombre completo/i)).toBeTruthy();
 });
 
-test("4. Inicia sesión correctamente con datos válidos", () => {
-    const alerta = vi.spyOn(window, "alert").mockImplementation(() => {});
-    const funcionAlIngresar = vi.fn();
-
-    render(
-        <MemoryRouter>
-            <Login alIngresar={funcionAlIngresar} />
-        </MemoryRouter>
-    );
-
-    const campoCorreo = screen.getByLabelText(/email/i);
-    const campoContrasena = screen.getByLabelText(/contraseña/i);
-
-    fireEvent.change(campoCorreo, { target: { value: "usuario@ejemplo.com" } });
-    fireEvent.change(campoContrasena, { target: { value: "123456" } });
-
-    const botonSiguiente = screen.getByRole("button", { name: /siguiente/i });
-    fireEvent.click(botonSiguiente);
-
-    expect(alerta).toHaveBeenCalledWith("Datos ingresados correctamente");
-    expect(funcionAlIngresar).toHaveBeenCalledWith("cliente", "usuario@ejemplo.com");
-
-    alerta.mockRestore();
+test("4. Inicia sesión como cliente cuando el backend responde OK", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ rol: "CLIENTE", correo: "usuario@ejemplo.com", nombre: "Usuario", token: "tok" }),
+    })));
+    const alIngresar = vi.fn();
+    dibujar(alIngresar);
+    escribir("usuario@ejemplo.com", "123456");
+    fireEvent.click(screen.getByRole("button", { name: /siguiente/i }));
+    await waitFor(() => expect(alIngresar).toHaveBeenCalledWith("cliente", "usuario@ejemplo.com"));
 });
 
-test("5. Inicia sesión como administrador al elegir esa pestaña", () => {
-    const alerta = vi.spyOn(window, "alert").mockImplementation(() => {});
-    const funcionAlIngresar = vi.fn();
-
-    render(
-        <MemoryRouter>
-            <Login alIngresar={funcionAlIngresar} />
-        </MemoryRouter>
-    );
-
+test("5. Inicia sesión como administrador cuando el backend devuelve ese rol", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ rol: "ADMINISTRADOR", correo: "admin@gaselvolcan.cl", nombre: "Admin", token: "tok" }),
+    })));
+    const alIngresar = vi.fn();
+    dibujar(alIngresar);
     fireEvent.click(screen.getByRole("button", { name: /administrador/i }));
-    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: "admin@gaselvolcan.cl" } });
-    fireEvent.change(screen.getByLabelText(/contraseña/i), { target: { value: "admin123" } });
+    escribir("admin@gaselvolcan.cl", "Admin123");
     fireEvent.click(screen.getByRole("button", { name: /siguiente/i }));
-
-    expect(funcionAlIngresar).toHaveBeenCalledWith("administrador", "admin@gaselvolcan.cl");
-
-    alerta.mockRestore();
+    await waitFor(() => expect(alIngresar).toHaveBeenCalledWith("administrador", "admin@gaselvolcan.cl"));
 });
